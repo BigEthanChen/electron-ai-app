@@ -5,6 +5,7 @@ import icon from '../../resources/icon.png?asset'
 import os from 'os'
 import { registerFileIpc } from './ipc/file'
 import { registerChatIpc } from './ipc/chat'
+import { registerAIIpc } from './ipc/ai'
 
 function createWindow(): void {
   // Create the browser window.
@@ -64,6 +65,7 @@ app.whenReady().then(() => {
     }
   })
 
+  registerAIIpc()
   registerChatIpc()
   registerFileIpc()
   createWindow()

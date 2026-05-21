@@ -34,6 +34,11 @@ const loadMessages = async (): Promise<void> => {
 onMounted(() => {
   loadMessages()
 })
+
+const aiReply = ref('')
+const askAI = async (): Promise<void> => {
+  aiReply.value = await window.electron.ipcRenderer.invoke('ai:chat', '你好，请介绍一下你自己')
+}
 </script>
 
 <template>
@@ -46,6 +51,14 @@ onMounted(() => {
     <span class="ts">TypeScript</span>
   </div>
   <p class="tip">Please try pressing <code>F12</code> to open the devTool</p>
+
+  <div class="action">
+    <a @click="askAI"> 问AI </a>
+  </div>
+  <div style="margin-top: 20px; color: white">
+    {{ aiReply }}
+  </div>
+
   <div class="actions">
     <div class="action">
       <a href="https://electron-vite.org/" target="_blank" rel="noreferrer">Documentation</a>
