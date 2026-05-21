@@ -12,8 +12,6 @@ const askAI = async (): Promise<void> => {
   <div>
     <button @click="askAI">问AI</button>
 
-    <div>
-      {{ aiReply }}
-    </div>
+    <div>{{ aiReply }}d5a465465</div>
   </div>
 </template>
