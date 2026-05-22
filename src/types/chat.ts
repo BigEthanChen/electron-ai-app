@@ -1,6 +1,6 @@
 export interface ChatMessage {
   id?: number
-  role: string
+  role: 'user' | 'assistant'
   content: string
   create_time?: string
 }
