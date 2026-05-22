@@ -24,7 +24,9 @@
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
     "better-sqlite3": "^12.10.0",
-    "dotenv": "^17.4.2"
+    "dotenv": "^17.4.2",
+    "highlight.js": "^11.11.1",
+    "marked": "^18.0.4"
   },
   "devDependencies": {
     "@electron-toolkit/eslint-config-prettier": "3.0.0",
