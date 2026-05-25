@@ -1,44 +1,44 @@
 <script setup lang="ts">
 import type { ChatMessage } from '@/types/chat'
-import hljs from 'highlight.js'
-import { marked } from 'marked'
-import { computed } from 'vue'
+import { bindMarkdownImageFallbacks, renderMarkdown } from '@renderer/utils/markdownRenderer'
+import { computed, ref, watchEffect } from 'vue'
 
 const props = defineProps<{
   message: ChatMessage
 }>()
 
-marked.setOptions({
-  breaks: true,
-  async: false,
-  gfm: true
-})
+const messageRef = ref<HTMLElement | null>(null)
 
 const html = computed(() => {
-  const raw = marked.parse(props.message.content) as string
-  const temp = document.createElement('div')
-  temp.innerHTML = raw
+  return renderMarkdown(props.message.content)
+})
 
-  // 高亮代码块
-  temp.querySelectorAll('pre code').forEach((block) => {
-    hljs.highlightElement(block as HTMLElement)
-  })
+watchEffect(() => {
+  if (!messageRef.value || !props.message.content) return
 
-  return temp.innerHTML
+  messageRef.value.innerHTML = html.value
+  bindMarkdownImageFallbacks(messageRef.value)
 })
 </script>
 
 <template>
   <div class="message-wrapper" :class="message.role">
-    <div class="message markdown-body" v-html="html" />
+    <span v-if="message.role === 'assistant'" class="assistant-avatar">AI</span>
+    <div v-if="message.content" ref="messageRef" class="message markdown-body" />
+    <div v-else class="message typing" aria-label="正在生成回复">
+      <span></span>
+      <span></span>
+      <span></span>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .message-wrapper {
   display: flex;
-
-  margin-bottom: 16px;
+  width: 100%;
+  gap: 16px;
+  margin-bottom: 30px;
 }
 
 .message-wrapper.user {
@@ -46,42 +46,276 @@ const html = computed(() => {
 }
 
 .message-wrapper.assistant {
+  align-items: flex-start;
   justify-content: flex-start;
 }
 
+.assistant-avatar {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  place-items: center;
+  margin-top: 1px;
+  border-radius: 11px;
+  background: var(--chat-text);
+  color: var(--chat-surface);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
 .message {
-  max-width: 70%;
-
-  padding: 12px 16px;
-
-  border-radius: 12px;
-
+  min-width: 0;
+  max-width: 100%;
+  color: var(--chat-text);
   line-height: 1.6;
-
   overflow-x: auto;
+  overflow-wrap: anywhere;
 }
 
 .user .message {
-  background: #1677ff;
-
-  color: white;
+  max-width: min(78%, 680px);
+  padding: 11px 18px;
+  border-radius: 24px;
+  background: var(--chat-surface-muted);
 }
 
 .assistant .message {
-  background: #2a2a2a;
+  flex: 1;
+  padding: 3px 2px;
+}
 
-  color: white;
+.typing {
+  display: flex;
+  width: max-content;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+}
+
+.typing span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--chat-text-muted);
+  animation: pulse 1.1s ease-in-out infinite;
+}
+
+.typing span:nth-child(2) {
+  animation-delay: 120ms;
+}
+
+.typing span:nth-child(3) {
+  animation-delay: 240ms;
+}
+
+.message :deep(p + p),
+.message :deep(p + ul),
+.message :deep(p + ol),
+.message :deep(ul + p),
+.message :deep(ol + p),
+.message :deep(pre + p) {
+  margin-top: 14px;
+}
+
+.message :deep(h1),
+.message :deep(h2),
+.message :deep(h3) {
+  margin: 18px 0 10px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+.message :deep(h1:first-child),
+.message :deep(h2:first-child),
+.message :deep(h3:first-child) {
+  margin-top: 0;
+}
+
+.message :deep(ul),
+.message :deep(ol) {
+  display: grid;
+  gap: 7px;
+  padding-left: 24px;
+}
+
+.message :deep(a) {
+  color: #0b6bcb;
+  text-underline-offset: 2px;
+}
+
+.message :deep(blockquote) {
+  margin: 14px 0;
+  padding-left: 14px;
+  border-left: 3px solid var(--chat-border-strong);
+  color: var(--chat-text-soft);
+}
+
+.message :deep(.code-block) {
+  margin: 14px 0;
+  border: 1px solid var(--chat-border);
+  border-radius: 14px;
+  background: #f7f7f8;
+  overflow: hidden;
+}
+
+.message :deep(.code-toolbar) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--chat-border);
+  background: #eeeeef;
+  color: var(--chat-text-soft);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: lowercase;
 }
 
 .message :deep(pre) {
-  padding: 12px;
-
-  border-radius: 8px;
-
+  margin: 0;
+  padding: 14px 16px;
+  background: transparent;
   overflow-x: auto;
 }
 
-.message :deep(code) {
-  font-family: monospace;
+.message :deep(code),
+.message :deep(pre) {
+  font-family: 'Cascadia Code', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  font-size: 0.92em;
+}
+
+.message :deep(:not(pre) > code) {
+  padding: 2px 5px;
+  border: 1px solid var(--chat-border);
+  border-radius: 6px;
+  background: #f7f7f8;
+}
+
+.message :deep(pre code) {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.message :deep(.katex-display) {
+  margin: 16px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 6px 2px;
+}
+
+.message :deep(.katex) {
+  font-size: 1.08em;
+}
+
+.message :deep(.markdown-image) {
+  margin: 16px 0;
+}
+
+.message :deep(.markdown-image img) {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  border: 1px solid var(--chat-border);
+  border-radius: 16px;
+  background: var(--chat-surface-muted);
+  object-fit: contain;
+}
+
+.message :deep(.markdown-image.is-broken img) {
+  display: none;
+}
+
+.message :deep(.markdown-image-fallback) {
+  display: none;
+  min-height: 180px;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  border: 1px dashed var(--chat-border-strong);
+  border-radius: 16px;
+  background:
+    linear-gradient(135deg, rgba(16, 163, 127, 0.08), rgba(13, 13, 13, 0.03)),
+    var(--chat-surface-muted);
+  color: var(--chat-text-soft);
+  font-size: 14px;
+  text-align: center;
+}
+
+.message :deep(.markdown-image.is-broken .markdown-image-fallback),
+.message :deep(span.markdown-image-fallback) {
+  display: flex;
+}
+
+.message :deep(.markdown-image figcaption) {
+  margin-top: 7px;
+  color: var(--chat-text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.message :deep(.emoji) {
+  display: inline-block;
+  min-width: 1.1em;
+  font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
+  line-height: 1;
+  vertical-align: -0.12em;
+}
+
+.message :deep(table) {
+  width: 100%;
+  margin: 14px 0;
+  border-collapse: collapse;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.message :deep(th),
+.message :deep(td) {
+  padding: 9px 12px;
+  border: 1px solid var(--chat-border);
+  text-align: left;
+}
+
+.message :deep(th) {
+  background: var(--chat-surface-muted);
+  font-weight: 600;
+}
+
+@keyframes pulse {
+  0%,
+  80%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+@media (max-width: 640px) {
+  .message-wrapper {
+    gap: 11px;
+    margin-bottom: 24px;
+  }
+
+  .assistant-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 10px;
+  }
+
+  .user .message {
+    max-width: 92%;
+  }
 }
 </style>
