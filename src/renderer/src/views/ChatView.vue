@@ -191,14 +191,6 @@ onUnmounted(() => {
     </div>
 
     <main class="chat-page">
-      <header class="chat-header">
-        <button class="mobile-new-chat" aria-label="新建聊天" @click="createNewSession">+</button>
-        <button class="model-switch">
-          ChatGPT
-          <span aria-hidden="true">⌄</span>
-        </button>
-      </header>
-
       <ChatList :messages="messages" />
       <ChatInput @send="handleSend" />
     </main>
@@ -214,62 +206,12 @@ onUnmounted(() => {
   background: var(--chat-background);
 }
 
-.model-switch,
-.mobile-new-chat {
-  border: 0;
-  color: var(--chat-text);
-  cursor: pointer;
-}
-
-.mobile-new-chat {
-  display: none;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  border: 1px solid var(--chat-border-strong);
-  border-radius: 9px;
-  background: var(--chat-surface);
-  font-size: 21px;
-  line-height: 1;
-}
-
 .chat-page {
   display: flex;
   min-width: 0;
   min-height: 0;
   flex-direction: column;
   background: var(--chat-background);
-}
-
-.chat-header {
-  display: flex;
-  min-height: 64px;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 12px;
-  padding: 0 22px;
-}
-
-.model-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 8px 11px;
-  border-radius: 12px;
-  background: transparent;
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  transition: background 160ms ease;
-}
-
-.model-switch:hover {
-  background: var(--chat-surface-muted);
-}
-
-.model-switch span {
-  color: var(--chat-text-soft);
-  font-size: 15px;
 }
 
 @media (max-width: 780px) {
@@ -279,15 +221,6 @@ onUnmounted(() => {
 
   .sidebar-wrapper {
     display: none;
-  }
-
-  .chat-header {
-    padding-inline: 14px;
-    border-bottom: 1px solid var(--chat-border);
-  }
-
-  .mobile-new-chat {
-    display: grid;
   }
 }
 </style>
