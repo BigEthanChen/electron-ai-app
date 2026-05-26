@@ -4,14 +4,15 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import os from 'os'
 import { registerFileIpc } from './ipc/file'
-import { registerChatIpc } from './ipc/chat'
+import { registerMessageIpc } from './ipc/message'
+import { registerSessionIpc } from './ipc/session'
 import { registerAIIpc } from './ipc/ai'
 
 function createWindow(): void {
   // Create the browser window.
   const mainWindow = new BrowserWindow({
-    width: 900,
-    height: 670,
+    width: 1200,
+    height: 800,
     show: false,
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
@@ -66,7 +67,8 @@ app.whenReady().then(() => {
   })
 
   registerAIIpc()
-  registerChatIpc()
+  registerMessageIpc()
+  registerSessionIpc()
   registerFileIpc()
   createWindow()
 

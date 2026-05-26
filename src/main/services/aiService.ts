@@ -1,3 +1,4 @@
+import { ChatMessage } from '@/types/chat'
 import 'dotenv/config'
 
 /**
@@ -7,7 +8,7 @@ import 'dotenv/config'
  * @returns 最终返回空字符串（流式场景下不需要整体返回值）
  */
 export async function chatWithAIStream(
-  message: string,
+  messages: ChatMessage[],
   onChunk: (content: string) => void
 ): Promise<string> {
   // 1. 向 AI 接口发送流式请求
@@ -20,12 +21,7 @@ export async function chatWithAIStream(
     body: JSON.stringify({
       model: `${process.env.MODEL}`,
       stream: true, // 开启流式响应，AI 会逐字返回
-      messages: [
-        {
-          role: 'user',
-          content: message
-        }
-      ]
+      messages
     })
   })
 

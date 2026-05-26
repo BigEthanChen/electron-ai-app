@@ -3,33 +3,115 @@ import { onMounted, onUnmounted, ref } from 'vue'
 
 import ChatInput from '@renderer/components/chat/ChatInput.vue'
 import ChatList from '@renderer/components/chat/ChatList.vue'
-import type { ChatMessage } from '@/types/chat'
+import type { ChatMessage, ChatSession } from '@/types/chat'
 
+/**
+ * 当前会话的消息
+ */
 const messages = ref<ChatMessage[]>([])
 
-const handleNewChat = (): void => {
+/**
+ * 左侧所有会话
+ */
+const sessions = ref<ChatSession[]>([])
+
+/**
+ * 当前选中的会话ID
+ */
+const currentSessionId = ref('')
+
+/**
+ * 加载会话列表
+ */
+const loadSessions = async (): Promise<void> => {
+  sessions.value = await window.electron.ipcRenderer.invoke('session:list')
+
+  // 默认选中第一个会话
+  if (sessions.value?.length > 0) {
+    currentSessionId.value = sessions.value[0].id
+    await loadMessages(currentSessionId.value)
+  }
+}
+
+/**
+ * 加载某个会话的聊天记录
+ */
+const loadMessages = async (sessionId: string): Promise<void> => {
+  messages.value = await window.electron.ipcRenderer.invoke('message:list', sessionId)
+}
+
+/**
+ * 创建新会话
+ */
+const createNewSession = async (): Promise<void> => {
+  // 当前会话为空时不重复创建
+  if (messages.value.length === 0) return
+
+  const session = await window.electron.ipcRenderer.invoke('session:create', '新聊天')
+
+  // 插入左侧列表
+  sessions.value.unshift(session)
+
+  // 当前会话切换
+  currentSessionId.value = session.id
+
+  // 清空消息
   messages.value = []
 }
 
+/**
+ * 发送消息
+ */
 const handleSend = (message: string): void => {
+  // 没会话先创建
+  if (!currentSessionId.value) return
+
   // 用户消息
-  messages.value.push({ role: 'user', content: message })
+  const userMessage: ChatMessage = {
+    session_id: currentSessionId.value,
+    role: 'user',
+    content: message
+  }
+  messages.value.push(userMessage)
 
-  // AI空消息
-  messages.value.push({ role: 'assistant', content: '' })
+  // AI占位消息（用于流式UI）
+  messages.value.push({ session_id: currentSessionId.value, role: 'assistant', content: '' })
 
-  window.electron.ipcRenderer.send('ai:stream', message)
+  window.electron.ipcRenderer.send(
+    'ai:stream',
+    JSON.parse(JSON.stringify(messages.value)),
+    userMessage
+  )
 }
 
+/**
+ * AI 流式返回
+ */
 const onStreamData = (_: unknown, chunk: string): void => {
-  const last = messages.value[messages.value.length - 1]
+  const lastMessage = messages.value[messages.value.length - 1]
 
-  if (!last) return
-
-  last.content += chunk
+  // 最后一条消息必须是assistant
+  if (lastMessage && lastMessage.role === 'assistant') {
+    lastMessage.content += chunk
+  }
 }
 
-onMounted(() => {
+/**
+ * 切换会话
+ */
+const selectSession = async (sessionId: string): Promise<void> => {
+  currentSessionId.value = sessionId
+  await loadMessages(sessionId)
+}
+
+/**
+ * 页面初始化
+ */
+onMounted(async () => {
+  // 加载历史会话
+  await loadSessions()
+
+  // 监听AI流式数据
   window.electron.ipcRenderer.on('ai:stream-data', onStreamData)
 })
 
@@ -41,16 +123,22 @@ onUnmounted(() => {
 <template>
   <div class="chat-shell">
     <aside class="chat-sidebar">
-      <button class="new-chat" @click="handleNewChat">
+      <button class="new-chat" @click="createNewSession">
         <span aria-hidden="true">+</span>
         新建聊天
       </button>
 
       <section class="chat-history" aria-label="聊天记录">
-        <p>今天</p>
-        <button class="history-item">
+        <p>聊天记录</p>
+        <button
+          v-for="session in sessions"
+          :key="session.id"
+          class="history-item"
+          :class="{ active: session.id === currentSessionId }"
+          @click="selectSession(session.id)"
+        >
           <span aria-hidden="true"></span>
-          当前对话
+          {{ session.title }}
         </button>
       </section>
 
@@ -65,7 +153,7 @@ onUnmounted(() => {
 
     <main class="chat-page">
       <header class="chat-header">
-        <button class="mobile-new-chat" aria-label="新建聊天" @click="handleNewChat">+</button>
+        <button class="mobile-new-chat" aria-label="新建聊天" @click="createNewSession">+</button>
         <button class="model-switch">
           ChatGPT
           <span aria-hidden="true">⌄</span>
@@ -139,6 +227,7 @@ onUnmounted(() => {
 .chat-history {
   flex: 1;
   min-height: 0;
+  overflow-y: auto;
 }
 
 .chat-history p {
@@ -157,9 +246,14 @@ onUnmounted(() => {
   overflow: hidden;
   padding: 0 12px;
   border-radius: 12px;
-  background: var(--chat-surface-hover);
+  background: transparent;
   text-align: left;
   white-space: nowrap;
+}
+
+.history-item.active {
+  background: var(--chat-surface-hover);
+  box-shadow: inset 0 0 0 1px var(--chat-border-strong);
 }
 
 .history-item span {

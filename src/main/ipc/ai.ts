@@ -1,5 +1,7 @@
 import { BrowserWindow, ipcMain } from 'electron'
 import { chatWithAIStream } from '@main/services/aiService'
+import { ChatMessage } from '@/types/chat'
+import { saveMessage } from '../services/messageService'
 
 /**
  * 注册 AI 相关的 IPC 通信监听
@@ -8,15 +10,29 @@ import { chatWithAIStream } from '@main/services/aiService'
  */
 export function registerAIIpc(): void {
   // 监听前端发来的流式聊天请求
-  ipcMain.on('ai:stream', async (event, message: string) => {
+  ipcMain.on('ai:stream', async (event, messages: ChatMessage[], userMessage: ChatMessage) => {
     // 通过 event.sender 找到发起请求的窗口，用于回传数据
     const win = BrowserWindow.fromWebContents(event.sender)
 
     if (!win) return
 
+    // 保存用户消息
+    saveMessage(userMessage)
+
+    let aiContent = ''
+
     // 调用 AI 流式接口，每收到一个文本片段就通过 IPC 推送给前端
-    await chatWithAIStream(message, (chunk: string) => {
+    await chatWithAIStream(messages, (chunk: string) => {
+      aiContent += chunk
+
       win.webContents.send('ai:stream-data', chunk)
+    })
+
+    // 保存AI消息
+    saveMessage({
+      session_id: userMessage.session_id,
+      role: 'assistant',
+      content: aiContent
     })
 
     // 流式响应结束，通知前端
