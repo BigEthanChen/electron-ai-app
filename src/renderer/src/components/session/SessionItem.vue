@@ -26,9 +26,11 @@ const editing = ref(false)
 /**
  * 点击外部关闭菜单
  */
+const rootRef = ref<HTMLElement | null>(null)
 const closeMenu = (e: MouseEvent): void => {
-  const target = e.target as HTMLElement
-  if (!target.closest('.session-item')) {
+  const target = e.target as Node
+  // 点击外部
+  if (rootRef.value && !rootRef.value.contains(target)) {
     showMenu.value = false
   }
 }
@@ -80,7 +82,7 @@ const cancelRename = (): void => {
 </script>
 
 <template>
-  <div class="session-item" :class="{ active }" @click="emit('select', session.id)">
+  <div ref="rootRef" class="session-item" :class="{ active }" @click="emit('select', session.id)">
     <!-- 编辑状态 -->
     <template v-if="editing">
       <input
