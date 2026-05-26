@@ -2,6 +2,37 @@ import { ChatMessage } from '@/types/chat'
 import 'dotenv/config'
 
 /**
+ * 生成聊天标题
+ * @param message
+ * @returns
+ */
+export async function generateTitle(message: string): Promise<string> {
+  const response = await fetch(`${process.env.BASE_URL}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${process.env.API_KEY}`
+    },
+    body: JSON.stringify({
+      model: `${process.env.MODEL}`,
+      messages: [
+        {
+          role: 'system',
+          content: '请根据用户消息生成一个10字以内的聊天标题，不要带标点符号'
+        },
+        {
+          role: 'user',
+          content: message
+        }
+      ]
+    })
+  })
+
+  const data = await response.json()
+
+  return data.choices[0].message.content
+}
+/**
  * 流式调用 AI 对话接口
  * @param message 用户发送的消息
  * @param onChunk 每收到一个文本片段时的回调函数，用于实时传递给前端

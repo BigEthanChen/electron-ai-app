@@ -1,7 +1,8 @@
 import { BrowserWindow, ipcMain } from 'electron'
-import { chatWithAIStream } from '@main/services/aiService'
+import { chatWithAIStream, generateTitle } from '@main/services/aiService'
 import { ChatMessage } from '@/types/chat'
 import { saveMessage } from '../services/messageService'
+import { updateSessionTitle } from '../services/sessionService'
 
 /**
  * 注册 AI 相关的 IPC 通信监听
@@ -19,12 +20,22 @@ export function registerAIIpc(): void {
     // 保存用户消息
     saveMessage(userMessage)
 
+    // 如果当前是新聊天
+    if (messages.length <= 2) {
+      const title = await generateTitle(userMessage.content)
+      updateSessionTitle(userMessage.session_id!, title)
+      // 更新标题
+      win.webContents.send('session:title-updated', {
+        sessionId: userMessage.session_id,
+        title
+      })
+    }
+
     let aiContent = ''
 
     // 调用 AI 流式接口，每收到一个文本片段就通过 IPC 推送给前端
     await chatWithAIStream(messages, (chunk: string) => {
       aiContent += chunk
-
       win.webContents.send('ai:stream-data', chunk)
     })
 

@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto'
 import { db } from '../database'
 import type { ChatSession } from '@/types/chat'
 
+// 创建新会话
 export function createSession(title: string): ChatSession {
   const id = randomUUID()
 
@@ -18,6 +19,7 @@ export function createSession(title: string): ChatSession {
   }
 }
 
+// 获取所有会话
 export function getSessions(): ChatSession[] {
   return db
     .prepare(
@@ -28,4 +30,15 @@ export function getSessions(): ChatSession[] {
    `
     )
     .all() as ChatSession[]
+}
+
+// 更新会话标题
+export function updateSessionTitle(sessionId: string, title: string): void {
+  db.prepare(
+    `
+    UPDATE sessions
+    SET title = ?
+    WHERE id = ?
+  `
+  ).run(title, sessionId)
 }

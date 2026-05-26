@@ -114,6 +114,17 @@ onMounted(async () => {
 
   // 监听AI流式数据
   window.electron.ipcRenderer.on('ai:stream-data', onStreamData)
+
+  // 监听标题更新
+  window.electron.ipcRenderer.on(
+    'session:title-updated',
+    (_, data: { sessionId: string; title: string }) => {
+      const session = sessions.value.find((item) => item.id === data.sessionId)
+      if (session) {
+        session.title = data.title
+      }
+    }
+  )
 })
 
 onUnmounted(() => {
