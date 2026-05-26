@@ -42,3 +42,22 @@ export function updateSessionTitle(sessionId: string, title: string): void {
   `
   ).run(title, sessionId)
 }
+
+// 删除会话
+export function deleteSession(sessionId: string): void {
+  // 删除会话
+  db.prepare(
+    `
+    DELETE FROM sessions
+    WHERE id = ?
+  `
+  ).run(sessionId)
+
+  // 删除消息
+  db.prepare(
+    `
+    DELETE FROM message
+    WHERE session_id = ?
+  `
+  ).run(sessionId)
+}

@@ -45,8 +45,16 @@ const loadMessages = async (sessionId: string): Promise<void> => {
  * 创建新会话
  */
 const createNewSession = async (): Promise<void> => {
-  // 当前会话为空时不重复创建
-  if (messages.value.length === 0) return
+  // 当前会话为空时不做任何事
+  if (currentSessionId.value && messages.value.length === 0) return
+
+  // 已有空会话时直接切过去
+  const emptySession = sessions.value.find((s) => s.title === '新聊天')
+  if (emptySession) {
+    currentSessionId.value = emptySession.id
+    messages.value = []
+    return
+  }
 
   const session = await window.electron.ipcRenderer.invoke('session:create', '新聊天')
 
@@ -63,9 +71,13 @@ const createNewSession = async (): Promise<void> => {
 /**
  * 发送消息
  */
-const handleSend = (message: string): void => {
+const handleSend = async (message: string): Promise<void> => {
   // 没会话先创建
-  if (!currentSessionId.value) return
+  if (!currentSessionId.value) {
+    const session = await window.electron.ipcRenderer.invoke('session:create', '新聊天')
+    sessions.value.unshift(session)
+    currentSessionId.value = session.id
+  }
 
   // 用户消息
   const userMessage: ChatMessage = {
@@ -106,6 +118,39 @@ const selectSession = async (sessionId: string): Promise<void> => {
 }
 
 /**
+ * 删除会话
+ */
+const deleteSession = async (sessionId: string): Promise<void> => {
+  await window.electron.ipcRenderer.invoke('session:delete', sessionId)
+
+  // 从列表中移除
+  sessions.value = sessions.value.filter((item) => item.id !== sessionId)
+
+  // 如果删除的是当前会话，切换到下一个
+  if (sessionId === currentSessionId.value) {
+    currentSessionId.value = sessions.value[0]?.id ?? ''
+    if (currentSessionId.value) {
+      await loadMessages(currentSessionId.value)
+    } else {
+      messages.value = []
+    }
+  }
+}
+
+/**
+ * 重命名会话
+ */
+const renameSession = async (sessionId: string, title: string): Promise<void> => {
+  await window.electron.ipcRenderer.invoke('session:rename', sessionId, title)
+
+  // 更新本地标题
+  const session = sessions.value.find((item) => item.id === sessionId)
+  if (session) {
+    session.title = title
+  }
+}
+
+/**
  * 页面初始化
  */
 onMounted(async () => {
@@ -140,6 +185,8 @@ onUnmounted(() => {
         :current-session-id="currentSessionId"
         @select="selectSession"
         @create="createNewSession"
+        @delete="deleteSession"
+        @rename="renameSession"
       />
     </div>
 

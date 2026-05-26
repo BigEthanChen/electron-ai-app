@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nextTick, ref } from 'vue'
 import type { ChatSession } from '@/types/chat'
 
 defineProps<{
@@ -9,7 +10,33 @@ defineProps<{
 const emit = defineEmits<{
   select: [sessionId: string]
   create: []
+  delete: [sessionId: string]
+  rename: [sessionId: string, title: string]
 }>()
+
+/** 正在重命名的会话ID */
+const editingId = ref<string | null>(null)
+/** 重命名输入框 */
+const renameInput = ref<HTMLInputElement | null>(null)
+/** 重命名临时值 */
+const renameValue = ref('')
+
+const startRename = (session: ChatSession): void => {
+  editingId.value = session.id
+  renameValue.value = session.title
+  nextTick(() => renameInput.value?.focus())
+}
+
+const confirmRename = (): void => {
+  if (editingId.value && renameValue.value.trim()) {
+    emit('rename', editingId.value, renameValue.value.trim())
+  }
+  editingId.value = null
+}
+
+const cancelRename = (): void => {
+  editingId.value = null
+}
 </script>
 
 <template>
@@ -29,7 +56,35 @@ const emit = defineEmits<{
         @click="emit('select', session.id)"
       >
         <span aria-hidden="true"></span>
-        {{ session.title }}
+
+        <!-- 正常显示 -->
+        <template v-if="editingId !== session.id">
+          <span class="item-title">{{ session.title }}</span>
+          <span class="item-actions">
+            <button class="action-btn rename-btn" title="重命名" @click.stop="startRename(session)">
+              ✎
+            </button>
+            <button
+              class="action-btn delete-btn"
+              title="删除"
+              @click.stop="emit('delete', session.id)"
+            >
+              🗑
+            </button>
+          </span>
+        </template>
+
+        <!-- 重命名模式 -->
+        <input
+          v-else
+          ref="renameInput"
+          v-model="renameValue"
+          class="rename-input"
+          @keydown.enter="confirmRename()"
+          @keydown.escape="cancelRename()"
+          @blur="confirmRename()"
+          @click.stop
+        />
       </button>
     </section>
 
@@ -124,13 +179,66 @@ const emit = defineEmits<{
   box-shadow: inset 0 0 0 1px var(--chat-border-strong);
 }
 
-.history-item span {
+.history-item span:first-of-type {
   width: 7px;
   height: 7px;
   flex: 0 0 auto;
   border-radius: 50%;
   background: var(--chat-accent);
 }
+
+/* ---- 标题与操作按钮 ---- */
+
+.item-title {
+  all: unset;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.item-actions {
+  display: flex;
+  gap: 2px;
+  flex: 0 0 auto;
+  margin-left: auto;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.history-item:hover .item-actions {
+  opacity: 1;
+}
+
+.action-btn {
+  all: unset;
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.action-btn:hover {
+  background: var(--chat-surface);
+}
+
+.rename-input {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid var(--chat-accent);
+  border-radius: 6px;
+  background: var(--chat-surface);
+  color: var(--chat-text);
+  font-size: inherit;
+  outline: none;
+}
+
+/* ---- 底部 ---- */
 
 .sidebar-account {
   display: flex;
