@@ -5,14 +5,23 @@ const emit = defineEmits<{
   send: [message: string]
 }>()
 
+defineProps<{
+  loading: boolean
+}>()
+
 const input = ref('')
 
 const handleSend = (): void => {
   if (!input.value.trim()) return
-
   emit('send', input.value)
-
   input.value = ''
+}
+
+/**
+ * 停止生成
+ */
+const handleStop = async (): Promise<void> => {
+  await window.electron.ipcRenderer.invoke('ai:stop')
 }
 </script>
 
@@ -22,13 +31,19 @@ const handleSend = (): void => {
       <textarea
         v-model="input"
         rows="1"
-        placeholder="给 ChatGPT 发送消息"
+        placeholder="给 AI 发送消息"
         @keydown.enter.exact.prevent="handleSend"
       />
-
-      <button :disabled="!input.trim()" aria-label="发送消息" @click="handleSend">
+      <!-- 未生成 -->
+      <button v-if="!loading" :disabled="!input.trim()" aria-label="发送消息" @click="handleSend">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 19V5m0 0 6 6m-6-6-6 6" />
+        </svg>
+      </button>
+      <!-- 生成中 -->
+      <button v-else aria-label="停止生成" @click="handleStop">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4" y="4" width="16" height="16" rx="2" />
         </svg>
       </button>
     </div>

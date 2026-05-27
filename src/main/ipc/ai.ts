@@ -1,8 +1,9 @@
 import { BrowserWindow, ipcMain } from 'electron'
-import { chatWithAIStream, generateTitle } from '@main/services/aiService'
+import { chatWithAIStream, generateTitle, stopAIStream } from '@main/services/aiService'
 import { ChatMessage } from '@/types/chat'
 import { saveMessage } from '../services/messageService'
 import { updateSessionTitle } from '../services/sessionService'
+import { error } from 'console'
 
 /**
  * 注册 AI 相关的 IPC 通信监听
@@ -31,22 +32,37 @@ export function registerAIIpc(): void {
       })
     }
 
-    let aiContent = ''
+    try {
+      let aiContent = ''
+      // 调用 AI 流式接口，每收到一个文本片段就通过 IPC 推送给前端
+      await chatWithAIStream(messages, (chunk: string) => {
+        aiContent += chunk
+        win.webContents.send('ai:stream-data', chunk)
+      })
 
-    // 调用 AI 流式接口，每收到一个文本片段就通过 IPC 推送给前端
-    await chatWithAIStream(messages, (chunk: string) => {
-      aiContent += chunk
-      win.webContents.send('ai:stream-data', chunk)
-    })
+      // 保存AI消息
+      saveMessage({
+        session_id: userMessage.session_id,
+        role: 'assistant',
+        content: aiContent
+      })
 
-    // 保存AI消息
-    saveMessage({
-      session_id: userMessage.session_id,
-      role: 'assistant',
-      content: aiContent
-    })
+      // 流式响应结束，通知前端
+      win.webContents.send('ai:stream-end')
+    } catch (error) {
+      // 用户主动停止
+      if (error instanceof Error && error.name === 'AbortError') {
+        console.log('AI生成已停止')
+      }
+      win.webContents.send('ai:stream-end')
+      return
+    }
+    console.log(error)
+  })
 
-    // 流式响应结束，通知前端
-    win.webContents.send('ai:stream-end')
+  // 流终止
+  ipcMain.handle('ai:stop', () => {
+    stopAIStream()
+    return true
   })
 }

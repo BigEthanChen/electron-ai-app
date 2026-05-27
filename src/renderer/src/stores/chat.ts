@@ -171,10 +171,9 @@ export const useChatStore = defineStore('chat', () => {
       if (lastMessage && lastMessage.role === 'assistant') {
         lastMessage.content += streamBuffer.value
       }
-      // 清空buffer
       streamBuffer.value = ''
-      streaming.value = false
     }
+    streaming.value = false
   }
 
   return {

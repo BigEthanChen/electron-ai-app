@@ -5,6 +5,7 @@ import ChatMessageItem from './ChatMessage.vue'
 
 const props = defineProps<{
   messages: ChatMessage[]
+  loading: boolean
 }>()
 
 const listRef = ref<HTMLElement>()
@@ -41,7 +42,13 @@ watch(
     </div>
 
     <div v-else class="message-list">
-      <ChatMessageItem v-for="(item, index) in messages" :key="index" :message="item" />
+      <ChatMessageItem
+        v-for="(item, index) in messages"
+        :key="index"
+        :message="item"
+        :loading="loading"
+        :is-last="index === messages.length - 1"
+      />
     </div>
   </div>
 </template>

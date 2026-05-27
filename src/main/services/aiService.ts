@@ -2,6 +2,11 @@ import { ChatMessage } from '@/types/chat'
 import 'dotenv/config'
 
 /**
+ * 当前AI请求控制器
+ */
+let currentController: AbortController | null = null
+
+/**
  * 生成聊天标题
  * @param message
  * @returns
@@ -42,6 +47,9 @@ export async function chatWithAIStream(
   messages: ChatMessage[],
   onChunk: (content: string) => void
 ): Promise<string> {
+  // 创建中断控制器
+  currentController = new AbortController()
+
   // 1. 向 AI 接口发送流式请求
   const response = await fetch(`${process.env.BASE_URL}/chat/completions`, {
     method: 'POST',
@@ -53,7 +61,8 @@ export async function chatWithAIStream(
       model: `${process.env.MODEL}`,
       stream: true, // 开启流式响应，AI 会逐字返回
       messages
-    })
+    }),
+    signal: currentController.signal
   })
 
   // 请求失败时抛出异常，附带状态码和错误信息
@@ -109,4 +118,12 @@ export async function chatWithAIStream(
   }
 
   return ''
+}
+
+/**
+ * 流终止函数
+ */
+export function stopAIStream(): void {
+  currentController?.abort()
+  currentController = null
 }

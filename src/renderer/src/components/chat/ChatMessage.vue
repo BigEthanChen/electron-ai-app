@@ -9,6 +9,8 @@ import { computed, onMounted, ref, watchEffect } from 'vue'
 
 const props = defineProps<{
   message: ChatMessage
+  loading: boolean
+  isLast: boolean
 }>()
 
 const wrapperRef = ref<HTMLElement | null>(null)
@@ -32,9 +34,14 @@ watchEffect(() => {
 
 <template>
   <div ref="wrapperRef" class="message-wrapper" :class="message.role">
-    <span v-if="message.role === 'assistant'" class="assistant-avatar">AI</span>
+    <span
+      v-if="message.role === 'assistant' && (message.content || (loading && isLast))"
+      class="assistant-avatar"
+    >
+      AI
+    </span>
     <div v-if="message.content" ref="messageRef" class="message markdown-body" />
-    <div v-else class="message typing" aria-label="正在生成回复">
+    <div v-else-if="loading && isLast" class="message typing" aria-label="正在生成回复">
       <span></span>
       <span></span>
       <span></span>

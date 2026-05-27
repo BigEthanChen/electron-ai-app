@@ -45,8 +45,8 @@ onMounted(async () => {
     </div>
 
     <main class="chat-page">
-      <ChatList :messages="chatStore.messages" />
-      <ChatInput @send="chatStore.sendMessage" />
+      <ChatList :loading="chatStore.streaming" :messages="chatStore.messages" />
+      <ChatInput :loading="chatStore.streaming" @send="chatStore.sendMessage" />
     </main>
   </div>
 </template>
