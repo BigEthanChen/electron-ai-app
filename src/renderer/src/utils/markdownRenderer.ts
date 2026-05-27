@@ -97,6 +97,7 @@ const allowedMathTags = [
 const allowedHtmlTags = [
   'a',
   'blockquote',
+  'button',
   'br',
   'code',
   'del',
@@ -241,7 +242,10 @@ const renderer: RendererObject<string, string> = {
 
     return [
       '<div class="code-block">',
-      `<div class="code-toolbar"><span>${escapeHtml(label)}</span></div>`,
+      '<div class="code-toolbar">',
+      `<span>${escapeHtml(label)}</span>`,
+      '<button class="copy-btn" title="复制代码"></button>',
+      '</div>',
       `<pre><code class="hljs language-${escapeAttribute(label)}">${highlighted.value}</code></pre>`,
       '</div>'
     ].join('')
@@ -390,6 +394,30 @@ export const renderMarkdown = (content: string): string => {
     ALLOWED_ATTR: allowedAttributes,
     ALLOWED_TAGS: [...allowedHtmlTags, ...allowedMathTags],
     ALLOW_DATA_ATTR: false
+  })
+}
+
+export const bindCodeCopyButtons = (root: HTMLElement): void => {
+  if (root.dataset.copyDelegation === 'true') return
+  root.dataset.copyDelegation = 'true'
+
+  root.addEventListener('click', async (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('.copy-btn')
+    if (!button) return
+
+    const block = button.closest<HTMLElement>('.code-block')
+    const code = block?.querySelector('code')?.textContent ?? ''
+
+    try {
+      await navigator.clipboard.writeText(code)
+    } catch {
+      return
+    }
+
+    button.classList.add('copied')
+    setTimeout(() => {
+      button.classList.remove('copied')
+    }, 2000)
   })
 }
 

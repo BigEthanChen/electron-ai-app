@@ -1,16 +1,25 @@
 <script setup lang="ts">
 import type { ChatMessage } from '@/types/chat'
-import { bindMarkdownImageFallbacks, renderMarkdown } from '@renderer/utils/markdownRenderer'
-import { computed, ref, watchEffect } from 'vue'
+import {
+  bindCodeCopyButtons,
+  bindMarkdownImageFallbacks,
+  renderMarkdown
+} from '@renderer/utils/markdownRenderer'
+import { computed, onMounted, ref, watchEffect } from 'vue'
 
 const props = defineProps<{
   message: ChatMessage
 }>()
 
+const wrapperRef = ref<HTMLElement | null>(null)
 const messageRef = ref<HTMLElement | null>(null)
 
 const html = computed(() => {
   return renderMarkdown(props.message.content)
+})
+
+onMounted(() => {
+  bindCodeCopyButtons(wrapperRef.value!)
 })
 
 watchEffect(() => {
@@ -22,7 +31,7 @@ watchEffect(() => {
 </script>
 
 <template>
-  <div class="message-wrapper" :class="message.role">
+  <div ref="wrapperRef" class="message-wrapper" :class="message.role">
     <span v-if="message.role === 'assistant'" class="assistant-avatar">AI</span>
     <div v-if="message.content" ref="messageRef" class="message markdown-body" />
     <div v-else class="message typing" aria-label="正在生成回复">
@@ -173,6 +182,50 @@ watchEffect(() => {
   font-size: 12px;
   font-weight: 600;
   text-transform: lowercase;
+}
+
+.message :deep(.copy-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #4a4a4a;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.message :deep(.copy-btn::before) {
+  content: '';
+  display: block;
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='13' height='13' rx='2' ry='2'%3E%3C/rect%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'%3E%3C/path%3E%3C/svg%3E");
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='13' height='13' rx='2' ry='2'%3E%3C/rect%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'%3E%3C/path%3E%3C/svg%3E");
+  -webkit-mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+}
+
+.message :deep(.copy-btn:hover) {
+  background: #d9d9db;
+}
+
+.message :deep(.copy-btn.copied) {
+  color: #10a37f;
+}
+
+.message :deep(.copy-btn.copied::before) {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'%3E%3C/polyline%3E%3C/svg%3E");
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'%3E%3C/polyline%3E%3C/svg%3E");
 }
 
 .message :deep(pre) {
