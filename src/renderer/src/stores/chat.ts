@@ -135,20 +135,46 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   /**
+   * AI chunk buffer
+   */
+  const streamBuffer = ref('')
+  let renderTimer: NodeJS.Timeout | null = null
+  /**
    * AI 流式返回
    */
   const onStreamData = (_: unknown, chunk: string): void => {
-    const lastMessage = messages.value[messages.value.length - 1]
-    if (lastMessage && lastMessage.role === 'assistant') {
-      lastMessage.content += chunk
-    }
+    // chunk进入buffer
+    streamBuffer.value += chunk
+
+    // 已经有渲染任务
+    if (renderTimer) return
+
+    // 100ms批量渲染
+    renderTimer = setTimeout(() => {
+      const lastMessage = messages.value[messages.value.length - 1]
+      if (lastMessage && lastMessage.role === 'assistant') {
+        lastMessage.content += streamBuffer.value
+      }
+      // 清空buffer
+      streamBuffer.value = ''
+      renderTimer = null
+    }, 100)
   }
 
   /**
    * AI结束
    */
   const onStreamEnd = (): void => {
-    streaming.value = false
+    // 强制flush最后buffer
+    if (streamBuffer.value) {
+      const lastMessage = messages.value[messages.value.length - 1]
+      if (lastMessage && lastMessage.role === 'assistant') {
+        lastMessage.content += streamBuffer.value
+      }
+      // 清空buffer
+      streamBuffer.value = ''
+      streaming.value = false
+    }
   }
 
   return {

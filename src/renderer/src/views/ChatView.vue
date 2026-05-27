@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted } from 'vue'
 import { useChatStore } from '../stores/chat'
 import ChatInput from '@renderer/components/chat/ChatInput.vue'
 import ChatList from '@renderer/components/chat/ChatList.vue'
@@ -29,8 +29,6 @@ onMounted(async () => {
     }
   )
 })
-
-onUnmounted(() => {})
 </script>
 
 <template>
