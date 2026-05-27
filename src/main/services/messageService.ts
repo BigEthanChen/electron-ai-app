@@ -1,18 +1,41 @@
 import type { ChatMessage } from '@/types/chat'
 import { db } from '../database'
 
-// 新增消息
-export function saveMessage(message: ChatMessage): void {
+/**
+ * 更新消息内容
+ */
+export function updateMessage(
+  id: number,
+  content: string,
+  status: 'generating' | 'finished'
+): void {
   db.prepare(
     `
+    UPDATE message
+    SET
+      content = ?,
+      status = ?
+    WHERE id = ?
+  `
+  ).run(content, status, id)
+}
+
+// 新增消息
+export function addMessage(message: ChatMessage): number {
+  const result = db
+    .prepare(
+      `
     INSERT INTO message(
     session_id,
     role,
-    content
+    content,
+    status
     )
-    VALUES (?,?,?)
+    VALUES (?,?,?,?)
   `
-  ).run(message.session_id, message.role, message.content)
+    )
+    .run(message.session_id, message.role, message.content, message.status || 'finished')
+  return Number(result.lastInsertRowid)
 }
 
 // 获取会话消息

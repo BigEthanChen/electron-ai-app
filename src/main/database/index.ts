@@ -19,6 +19,7 @@ db.exec(`
     session_id TEXT NOT NULL,
     role TEXT NOT NULL,
     content TEXT NOT NULL,
+    status TEXT DEFAULT 'finished',
     create_time DATETIME DEFAULT CURRENT_TIMESTAMP
   )
 `)

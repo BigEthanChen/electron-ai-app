@@ -4,6 +4,7 @@ export interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
   create_time?: string
+  status?: 'generating' | 'finished'
 }
 
 export interface ChatSession {

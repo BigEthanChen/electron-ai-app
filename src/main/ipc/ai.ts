@@ -1,7 +1,7 @@
 import { BrowserWindow, ipcMain } from 'electron'
 import { chatWithAIStream, generateTitle, stopAIStream } from '@main/services/aiService'
 import { ChatMessage } from '@/types/chat'
-import { saveMessage } from '../services/messageService'
+import { addMessage, updateMessage } from '../services/messageService'
 import { updateSessionTitle } from '../services/sessionService'
 import { error } from 'console'
 
@@ -19,9 +19,9 @@ export function registerAIIpc(): void {
     if (!win) return
 
     // 保存用户消息
-    saveMessage(userMessage)
+    addMessage(userMessage)
 
-    // 如果当前是新聊天
+    // 如果当前是新聊天,生成聊天标题
     if (messages.length <= 2) {
       const title = await generateTitle(userMessage.content)
       updateSessionTitle(userMessage.session_id!, title)
@@ -32,27 +32,38 @@ export function registerAIIpc(): void {
       })
     }
 
+    // 创建assistant message
+    const assistantMessage = {
+      session_id: userMessage.session_id,
+      role: 'assistant' as const,
+      content: '',
+      status: 'generating' as const
+    }
+    // 插入数据库
+    const assistantId = addMessage(assistantMessage)
+
+    let aiContent = ''
     try {
-      let aiContent = ''
       // 调用 AI 流式接口，每收到一个文本片段就通过 IPC 推送给前端
       await chatWithAIStream(messages, (chunk: string) => {
+        // 拼接完整内容
         aiContent += chunk
+        // assistant消息更新到数据库
+        updateMessage(assistantId, aiContent, 'generating')
+        // 推送前端
         win.webContents.send('ai:stream-data', chunk)
       })
 
-      // 保存AI消息
-      saveMessage({
-        session_id: userMessage.session_id,
-        role: 'assistant',
-        content: aiContent
-      })
+      // 最终完成
+      updateMessage(assistantId, aiContent, 'finished')
 
       // 流式响应结束，通知前端
       win.webContents.send('ai:stream-end')
     } catch (error) {
       // 用户主动停止
       if (error instanceof Error && error.name === 'AbortError') {
-        console.log('AI生成已停止')
+        // 保存已生成内容
+        updateMessage(assistantId, aiContent, 'finished')
       }
       win.webContents.send('ai:stream-end')
       return
