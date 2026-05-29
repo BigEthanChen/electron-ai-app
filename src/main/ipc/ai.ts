@@ -39,22 +39,44 @@ export function registerAIIpc(): void {
       content: '',
       status: 'generating' as const
     }
+
     // 插入数据库
     const assistantId = addMessage(assistantMessage)
-
     let aiContent = ''
+    //持久化timer
+    let saveTimer: NodeJS.Timeout | null = null
+
+    /**
+     * 批量保存
+     */
+    const scheduleSave = (status: 'generating' | 'finished'): void => {
+      if (saveTimer) return
+
+      // 500ms 批量保存
+      saveTimer = setTimeout(() => {
+        updateMessage(assistantId, aiContent, status)
+        saveTimer = null
+      }, 500)
+    }
+
     try {
       // 调用 AI 流式接口，每收到一个文本片段就通过 IPC 推送给前端
       await chatWithAIStream(messages, (chunk: string) => {
         // 拼接完整内容
         aiContent += chunk
-        // assistant消息更新到数据库
-        updateMessage(assistantId, aiContent, 'generating')
+        // 调度持久化
+        scheduleSave('generating')
         // 推送前端
         win.webContents.send('ai:stream-data', chunk)
       })
 
-      // 最终完成
+      // 清理timer
+      if (saveTimer) {
+        clearTimeout(saveTimer)
+        saveTimer = null
+      }
+
+      // 最终保存
       updateMessage(assistantId, aiContent, 'finished')
 
       // 流式响应结束，通知前端
@@ -62,9 +84,16 @@ export function registerAIIpc(): void {
     } catch (error) {
       // 用户主动停止
       if (error instanceof Error && error.name === 'AbortError') {
+        // 清理timer
+        if (saveTimer) {
+          clearTimeout(saveTimer)
+          saveTimer = null
+        }
+
         // 保存已生成内容
         updateMessage(assistantId, aiContent, 'finished')
       }
+
       win.webContents.send('ai:stream-end')
       return
     }
