@@ -13,6 +13,10 @@ const props = defineProps<{
   isLast: boolean
 }>()
 
+const emit = defineEmits<{
+  regenerate: []
+}>()
+
 const wrapperRef = ref<HTMLElement | null>(null)
 const messageRef = ref<HTMLElement | null>(null)
 
@@ -40,11 +44,33 @@ watchEffect(() => {
     >
       AI
     </span>
-    <div v-if="message.content" ref="messageRef" class="message markdown-body" />
-    <div v-else-if="loading && isLast" class="message typing" aria-label="正在生成回复">
-      <span></span>
-      <span></span>
-      <span></span>
+    <div class="message-body">
+      <div v-if="message.content" ref="messageRef" class="message markdown-body" />
+      <div v-else-if="loading && isLast" class="message typing" aria-label="正在生成回复">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <button
+        v-if="message.role === 'assistant' && message.content && !(loading && isLast)"
+        class="regen-btn"
+        title="重新生成"
+        @click="emit('regenerate')"
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <polyline points="23 4 23 10 17 10" />
+          <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+        </svg>
+      </button>
     </div>
   </div>
 </template>
@@ -90,15 +116,29 @@ watchEffect(() => {
   overflow-wrap: anywhere;
 }
 
-.user .message {
+.message-body {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.user .message-body {
   max-width: min(78%, 680px);
+}
+
+.user .message-body .message {
   padding: 11px 18px;
   border-radius: 24px;
   background: var(--chat-surface-muted);
 }
 
-.assistant .message {
+.assistant .message-body {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.assistant .message {
   padding: 3px 2px;
 }
 
@@ -348,6 +388,29 @@ watchEffect(() => {
   font-weight: 600;
 }
 
+.regen-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-top: 4px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--chat-text-muted);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.regen-btn:hover {
+  background: var(--chat-surface-muted);
+  color: var(--chat-text);
+}
+
 @keyframes pulse {
   0%,
   80%,
@@ -374,7 +437,7 @@ watchEffect(() => {
     border-radius: 10px;
   }
 
-  .user .message {
+  .user .message-body {
     max-width: 92%;
   }
 }
